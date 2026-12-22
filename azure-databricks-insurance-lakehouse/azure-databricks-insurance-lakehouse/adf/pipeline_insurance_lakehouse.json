@@ -1,0 +1,196 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "_comment": "Azure Data Factory pipeline TEMPLATE. ADF orchestrates landing + triggers the Databricks job; transformation logic stays in Databricks (this repo). Replace every <placeholder>. Linked services (ADLS Gen2, Azure Databricks with managed identity) are created separately and referenced by name - no keys or connection strings in this file.",
+  "name": "pl_insurance_lakehouse_daily",
+  "properties": {
+    "activities": [
+      {
+        "dependsOn": [],
+        "inputs": [
+          {
+            "referenceName": "ds_source_policies_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "name": "CopyPoliciesToLanding",
+        "outputs": [
+          {
+            "parameters": {
+              "batch_date": {
+                "type": "Expression",
+                "value": "@pipeline().parameters.batch_date"
+              }
+            },
+            "referenceName": "ds_landing_policies_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "timeout": "01:00:00"
+        },
+        "type": "Copy",
+        "typeProperties": {
+          "enableStaging": false,
+          "sink": {
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "type": "DelimitedTextSink"
+          },
+          "source": {
+            "storeSettings": {
+              "recursive": true,
+              "type": "AzureBlobFSReadSettings"
+            },
+            "type": "DelimitedTextSource"
+          }
+        }
+      },
+      {
+        "dependsOn": [],
+        "inputs": [
+          {
+            "referenceName": "ds_source_claims_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "name": "CopyClaimsToLanding",
+        "outputs": [
+          {
+            "parameters": {
+              "batch_date": {
+                "type": "Expression",
+                "value": "@pipeline().parameters.batch_date"
+              }
+            },
+            "referenceName": "ds_landing_claims_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "timeout": "01:00:00"
+        },
+        "type": "Copy",
+        "typeProperties": {
+          "enableStaging": false,
+          "sink": {
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "type": "DelimitedTextSink"
+          },
+          "source": {
+            "storeSettings": {
+              "recursive": true,
+              "type": "AzureBlobFSReadSettings"
+            },
+            "type": "DelimitedTextSource"
+          }
+        }
+      },
+      {
+        "dependsOn": [],
+        "inputs": [
+          {
+            "referenceName": "ds_source_payments_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "name": "CopyPaymentsToLanding",
+        "outputs": [
+          {
+            "parameters": {
+              "batch_date": {
+                "type": "Expression",
+                "value": "@pipeline().parameters.batch_date"
+              }
+            },
+            "referenceName": "ds_landing_payments_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "timeout": "01:00:00"
+        },
+        "type": "Copy",
+        "typeProperties": {
+          "enableStaging": false,
+          "sink": {
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "type": "DelimitedTextSink"
+          },
+          "source": {
+            "storeSettings": {
+              "recursive": true,
+              "type": "AzureBlobFSReadSettings"
+            },
+            "type": "DelimitedTextSource"
+          }
+        }
+      },
+      {
+        "dependsOn": [
+          {
+            "activity": "CopyPoliciesToLanding",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "CopyClaimsToLanding",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "CopyPaymentsToLanding",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_azure_databricks_managed_identity",
+          "type": "LinkedServiceReference"
+        },
+        "name": "RunDatabricksLakehouseJob",
+        "policy": {
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "timeout": "02:00:00"
+        },
+        "type": "DatabricksJob",
+        "typeProperties": {
+          "jobId": "@pipeline().parameters.databricks_job_id",
+          "jobParameters": {
+            "batch_id": "@pipeline().parameters.batch_date"
+          }
+        }
+      }
+    ],
+    "annotations": [
+      "insurance",
+      "lakehouse",
+      "medallion"
+    ],
+    "description": "Land synthetic/source insurance files to ADLS Gen2, then run the Databricks medallion job.",
+    "parameters": {
+      "batch_date": {
+        "defaultValue": "@formatDateTime(utcnow(), 'yyyy-MM-dd')",
+        "type": "string"
+      },
+      "databricks_job_id": {
+        "defaultValue": "<databricks-job-id>",
+        "type": "string"
+      }
+    }
+  }
+}

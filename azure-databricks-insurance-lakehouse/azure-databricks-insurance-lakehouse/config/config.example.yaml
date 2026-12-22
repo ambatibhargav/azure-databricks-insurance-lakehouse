@@ -1,0 +1,21 @@
+# Example configuration — copy to config.local.yaml (git-ignored) or pass the
+# same values as Databricks job parameters / LAKEHOUSE_* environment variables.
+# NO SECRETS in this file: storage keys / tokens belong in Azure Key Vault,
+# referenced from Databricks via a secret scope, never committed to git.
+
+environment: dev
+catalog: insurance_dev          # Unity Catalog catalog
+schemas:
+  bronze: bronze
+  silver: silver
+  gold: gold
+  quarantine: quarantine
+
+# Landing zone for raw CSVs. Free Edition: a Unity Catalog Volume.
+# Azure production: abfss://landing@<storage-account>.dfs.core.windows.net/insurance
+landing_path: /Volumes/insurance_dev/bronze/landing
+
+# Synthetic data volume for the demo generator
+synthetic:
+  policies: 500
+  seed: 42

@@ -1,0 +1,62 @@
+# Databricks Asset Bundle — deploy this repo's jobs as code.
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run insurance_lakehouse_daily -t dev
+# Docs: https://docs.databricks.com/en/dev-tools/bundles/
+bundle:
+  name: azure-databricks-insurance-lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for this environment
+    default: insurance_dev
+  landing_path:
+    description: Landing zone (UC Volume in Free Edition, ADLS Gen2 abfss:// in Azure)
+    default: /Volumes/insurance_dev/bronze/landing
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      # Fill in your workspace host, or set DATABRICKS_HOST in the environment.
+      host: https://<your-workspace>.cloud.databricks.com
+  prod:
+    mode: production
+    variables:
+      catalog: insurance_prod
+      landing_path: abfss://landing@<storage-account>.dfs.core.windows.net/insurance
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+
+resources:
+  jobs:
+    insurance_lakehouse_daily:
+      name: insurance-lakehouse-daily-${bundle.target}
+      tasks:
+        - task_key: bronze_silver_gold
+          spark_python_task:
+            python_file: ./src/insurance_lakehouse/spark/pipeline.py
+            parameters:
+              - --catalog
+              - ${var.catalog}
+              - --landing-path
+              - ${var.landing_path}
+              - --batch-id
+              - "{{job.start_time.iso_date}}"
+          # Serverless compute: no cluster to size or pay for while idle.
+          # (Free Edition also runs on serverless.)
+          environment_key: serverless_env
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "2"
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"  # 06:00 daily
+        timezone_id: Europe/London
+        pause_status: PAUSED  # unpause once landing data is wired up
+      max_retries: 2
+      timeout_seconds: 3600
+      tags:
+        project: insurance-lakehouse
+        layer: medallion

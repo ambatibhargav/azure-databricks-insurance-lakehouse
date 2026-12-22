@@ -1,0 +1,4 @@
+# Core package: Python standard library only.
+# On Databricks, PySpark and Delta Lake come from the runtime — do not pip
+# install them into a cluster. For a local Spark sandbox, use:
+#   pip install -e ".[spark]"
